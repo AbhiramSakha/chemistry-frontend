@@ -1,169 +1,81 @@
 import { useState } from "react";
-import img1 from "../assets/auth/chem1.jpg";
-import img2 from "../assets/auth/chem2.jpg";
-import img3 from "../assets/auth/chem3.jpg";
-import img4 from "../assets/auth/chem4.jpg";
-import img5 from "../assets/auth/chem5.jpg";
-import "../styles.css";
+import AuthShell, { Field, PasswordInput, StrengthMeter } from "../components/AuthShell";
+import { registerUser } from "../authStore";
+
+const EMAIL_RE = /^\S+@\S+\.\S+$/;
 
 export default function Signup({ goLogin }) {
-  const [show, setShow] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
+  const [form, setForm] = useState({ email: "", password: "", confirm: "" });
+  const [errors, setErrors] = useState({});
+  const [notice, setNotice] = useState(null);
+  const [loading, setLoading] = useState(false);
 
-  const handleSignup = () => {
-    if (!email || !password || !confirm) {
-      alert("Please fill all fields");
-      return;
+  const update = (key) => (e) => {
+    setForm((f) => ({ ...f, [key]: e.target.value }));
+    setErrors((x) => ({ ...x, [key]: undefined }));
+    setNotice(null);
+  };
+
+  const validate = () => {
+    const e = {};
+    if (!form.email.trim()) e.email = "Enter your email address.";
+    else if (!EMAIL_RE.test(form.email.trim())) e.email = "Enter a valid email, like name@college.edu.";
+
+    if (!form.password) e.password = "Choose a password.";
+    else if (form.password.length < 6) e.password = "Use at least 6 characters.";
+
+    if (!form.confirm) e.confirm = "Re-enter your password.";
+    else if (form.confirm !== form.password) e.confirm = "Passwords don't match.";
+
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
+  const submit = async (ev) => {
+    ev.preventDefault();
+    if (loading || !validate()) return;
+    setLoading(true);
+    setNotice(null);
+    try {
+      const res = await registerUser(form.email, form.password);
+      if (!res.ok) return setNotice({ type: "error", text: res.error });
+      setNotice({ type: "success", text: "Account created. Taking you to sign in…" });
+      setTimeout(goLogin, 1200);
+    } finally {
+      setLoading(false);
     }
-
-    if (password !== confirm) {
-      alert("Passwords do not match");
-      return;
-    }
-
-    // Get existing users from localStorage
-    const existingUsers =
-      JSON.parse(localStorage.getItem("chem-users")) || [];
-
-    // Check if email already exists
-    const userExists = existingUsers.find(
-      (user) => user.email === email
-    );
-
-    if (userExists) {
-      alert("This email is already registered. Please login instead.");
-      return;
-    }
-
-    // Add new user
-    const newUser = { email, password };
-    existingUsers.push(newUser);
-
-    // Save updated users list
-    localStorage.setItem("chem-users", JSON.stringify(existingUsers));
-
-    alert("Signup successful! Redirecting to login...");
-
-    goLogin();
   };
 
   return (
-    <div className="auth-page">
-      {/* TOP NAV */}
-      <div className="top-nav">
-        <button onClick={() => setShow(true)}>Signup</button>
-      </div>
+    <AuthShell>
+      <h1 className="au-title">Create your account</h1>
+      <p className="au-sub">Free for students. Your chats and quizzes stay linked to this email.</p>
 
-      {/* LEFT CONTENT */}
-      <div className="auth-left">
-        <h1 className="auth-title">
-          Learn Chemistry <br /> with <span>AI</span>
-        </h1>
+      <form onSubmit={submit} noValidate>
+        {notice && <div className={`au-note ${notice.type}`} role={notice.type === "error" ? "alert" : "status"}>{notice.text}</div>}
 
-        <p className="auth-sub">
-          Start learning chemistry smarter with AI-powered explanations.
-        </p>
+        <Field label="Email" error={errors.email}>
+          <input type="email" value={form.email} onChange={update("email")} placeholder="name@college.edu" autoComplete="username" autoFocus />
+        </Field>
 
-        <div className="auth-about">
-          <h3>About</h3>
-          <p>
-            This platform helps students understand chemistry concepts using
-            modern AI models with real-time responses.
-          </p>
-        </div>
+        <Field label="Password" error={errors.password}>
+          <PasswordInput value={form.password} onChange={update("password")} placeholder="At least 6 characters" autoComplete="new-password" />
+        </Field>
+        <StrengthMeter password={form.password} />
 
-        <div className="partners">
-          <h4>Partners</h4>
-          <div className="partner">KIET Group of Institutions</div>
-          <div className="partner">JNTUK-KAKINADA</div>
-        </div>
-        <div className="developers">
-          <h4>Developed By</h4>
-          <div className="developer-wheel">
-            <div className="developer">Sakha Abhiram</div>
-            <div className="developer">Tamada Srivalli</div>
-            <div className="developer">Vantakula Manikanta</div>
-            <div className="developer">Dulam Shanmuka M S Vishnu Vardhan</div>
-            <div className="developer">Samanthula Avinash</div>
-          </div>
-        </div>
-      </div>
+        <Field label="Confirm password" error={errors.confirm}>
+          <PasswordInput value={form.confirm} onChange={update("confirm")} placeholder="Repeat your password" autoComplete="new-password" />
+        </Field>
 
-      {/* RIGHT IMAGES */}
-      <div className="auth-right">
-        {/* COLUMN 1 – DOWN */}
-        <div className="image-column down">
-          <img src={img1} alt="Chemistry" />
-          <img src={img2} alt="Chemistry" />
-          <img src={img3} alt="Chemistry" />
-          <img src={img4} alt="Chemistry" />
-          <img src={img5} alt="Chemistry" />
-        </div>
+        <button type="submit" className="au-btn" disabled={loading}>
+          {loading ? <span className="au-spin" aria-label="Please wait" /> : "Create account"}
+        </button>
+      </form>
 
-        {/* COLUMN 2 – UP */}
-        <div className="image-column up">
-          <img src={img1} alt="Chemistry" />
-          <img src={img2} alt="Chemistry" />
-          <img src={img3} alt="Chemistry" />
-          <img src={img4} alt="Chemistry" />
-          <img src={img5} alt="Chemistry" />
-        </div>
-
-        {/* COLUMN 3 – DOWN */}
-        <div className="image-column down">
-          <img src={img1} alt="Chemistry" />
-          <img src={img2} alt="Chemistry" />
-          <img src={img3} alt="Chemistry" />
-          <img src={img2} alt="Chemistry" />
-          <img src={img1} alt="Chemistry" />
-          <img src={img3} alt="Chemistry" />
-          <img src={img1} alt="Chemistry" />
-        </div>
-      </div>
-
-      {/* SIGNUP MODAL */}
-      {show && (
-        <div className="auth-modal">
-          <div className="auth-card">
-            <span className="modal-close" onClick={() => setShow(false)}>
-              &times;
-            </span>
-
-            <h2>Create Account</h2>
-
-            <input
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-
-            <input
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-
-            <input
-              type="password"
-              placeholder="Confirm Password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-            />
-
-            <button className="auth-btn" onClick={handleSignup}>
-              Signup
-            </button>
-
-            <p>
-              Already have an account?{" "}
-              <span onClick={goLogin}>Login</span>
-            </p>
-          </div>
-        </div>
-      )}
-    </div>
+      <p className="au-switch">
+        Already have an account?{" "}
+        <button type="button" className="au-link" onClick={goLogin}>Sign in</button>
+      </p>
+    </AuthShell>
   );
 }
